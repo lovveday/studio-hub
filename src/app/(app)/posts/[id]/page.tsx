@@ -109,6 +109,15 @@ export default async function PostDetailPage({
     publishAttempts.filter((attempt) => attempt.status === "published").map((attempt) => attempt.platform)
   );
   const pendingVariants = variants.filter((variant) => !publishedPlatforms.has(variant.platform));
+  const confirmedTargets = variants.filter(
+    (variant) => latestAttempt.get(variant.platform)?.status === "published"
+  ).length;
+  const failedTargets = variants.filter(
+    (variant) => latestAttempt.get(variant.platform)?.status === "failed"
+  ).length;
+  const assistedTargets = variants.filter(
+    (variant) => latestAttempt.get(variant.platform)?.status === "assisted_required"
+  ).length;
   const scheduledFuture = Boolean(
     post.scheduled_at &&
       new Date(post.scheduled_at).getTime() > Date.now() &&
@@ -236,6 +245,17 @@ export default async function PostDetailPage({
         </Notice>
       ) : null}
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
+      {publishAttempts.length ? (
+        <Notice tone={post.status === "published" ? "success" : failedTargets ? "error" : "warning"}>
+          <span className="font-semibold">Delivery check:</span> {confirmedTargets} of {variants.length}{" "}
+          target{variants.length === 1 ? "" : "s"} confirmed published
+          {assistedTargets ? ` · ${assistedTargets} assisted` : ""}
+          {failedTargets ? ` · ${failedTargets} failed` : ""}.
+          {post.status === "published"
+            ? " The post is marked complete only because every target is confirmed."
+            : " This post is not complete yet. Check the per-target log below before retrying."}
+        </Notice>
+      ) : null}
       {scheduledFuture ? (
         <Notice tone="info">
           Scheduled for {formatDateTime(post.scheduled_at)}. The worker publishes automatically at

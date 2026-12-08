@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { get, run } from "../db";
+import { signedAssetUrl } from "../assets";
 import { localAssetFullPath, publicR2Url } from "../storage";
 import { getAppUrl } from "../app-url";
 import { integrationConfig, integrationSecret } from "./credentials";
@@ -373,11 +374,24 @@ export async function publishViaSocialApi(input: {
     return { results, usage, fallbackAll: true, error: "No SocialAPI account matches this post." };
   }
 
-  let mediaIds: string[] = [];
+  let mediaItems: Array<{ source: string; source_type: "url" | "media_id" }> = [];
   try {
-    if (input.assets.length) {
-      const video = input.assets.find((asset) => asset.kind === "video");
-      mediaIds = await uploadMedia(video ? [video] : input.assets.filter((asset) => asset.kind === "image").slice(0, 10));
+    const assets = input.assets.length
+      ? input.assets.filter((asset) => asset.kind === "video").length
+        ? input.assets.filter((asset) => asset.kind === "video").slice(0, 1)
+        : input.assets.filter((asset) => asset.kind === "image").slice(0, 10)
+      : [];
+    const publicUrls = assets.map((asset) =>
+      signedAssetUrl(asset.file_path, asset.storage_provider === "r2" ? "r2" : "local")
+    );
+    if (assets.length && publicUrls.every(Boolean)) {
+      mediaItems = publicUrls.map((url) => ({
+        source: String(url),
+        source_type: "url" as const,
+      }));
+    } else if (assets.length) {
+      const mediaIds = await uploadMedia(assets);
+      mediaItems = mediaIds.map((id) => ({ source: id, source_type: "media_id" as const }));
     }
   } catch (error) {
     const message = `SocialAPI media upload failed: ${(error as Error).message}`;
@@ -390,9 +404,7 @@ export async function publishViaSocialApi(input: {
   const targets = supported.map((variant) => ({
     account_id: accountByPlatform.get(variant.platform),
     text: variantText(variant),
-    ...(mediaIds.length
-      ? { media: mediaIds.map((id) => ({ source: id, source_type: "media_id" })) }
-      : {}),
+    ...(mediaItems.length ? { media: mediaItems } : {}),
   }));
 
   try {

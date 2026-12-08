@@ -20,6 +20,7 @@ import {
 } from "../providers/uploadpost";
 import {
   publishViaSocialApi,
+  refreshSocialApiProfile,
   socialApiConfigured,
   socialApiProfile,
   socialApiUsage,
@@ -74,11 +75,11 @@ function finishPost(
   detail: string
 ) {
   const now = new Date().toISOString();
-  if (summary.failed > 0) {
+  if (summary.published === 0 && summary.assisted === 0 && summary.failed > 0) {
     run("UPDATE posts SET status = 'failed', updated_at = ? WHERE id = ?", [now, postId]);
-  } else if (summary.published > 0 && summary.assisted === 0) {
+  } else if (summary.published > 0 && summary.assisted === 0 && summary.failed === 0) {
     run("UPDATE posts SET status = 'published', updated_at = ? WHERE id = ?", [now, postId]);
-  } else if (summary.published > 0 || summary.assisted > 0) {
+  } else if (summary.published > 0 || summary.assisted > 0 || summary.failed > 0) {
     run("UPDATE posts SET status = 'ready', updated_at = ? WHERE id = ?", [now, postId]);
   }
 
@@ -226,8 +227,9 @@ export async function publishPost(postId: string, userId: string | null): Promis
         summary.results.push({ platform: variant.platform, status: "published" });
       }
     } else {
+      let outcome: Awaited<ReturnType<typeof publishViaUploadPost>> | undefined;
       try {
-        const outcome = await publishViaUploadPost({
+        outcome = await publishViaUploadPost({
           post,
           variants: pending,
           assets,
@@ -294,6 +296,96 @@ export async function publishPost(postId: string, userId: string | null): Promis
             status: result.status,
             error: result.error,
           });
+        }
+      }
+
+      // A timeout or an auth/limit failure is not a publish. When Upload-Post
+      // confirmed it never received the upload, try the secondary provider.
+      const primaryOutcome = outcome;
+      if (primaryOutcome?.fallbackAll && summary.published === 0) {
+        let fallbackProfile = secondaryProfile;
+        if (fallbackProfile) {
+          try {
+            fallbackProfile = await refreshSocialApiProfile(post.brand_id);
+          } catch {
+            // Keep the cached accounts; the fallback will report per-target errors.
+          }
+        }
+        if (fallbackProfile && socialApiConfigured() && socialApiUsage().allowed) {
+          const fallbackPending = variants.filter(
+            (variant) => !getPublishedAttempt(postId, variant.platform)
+          );
+          if (fallbackPending.length) {
+            try {
+              const fallbackOutcome = await publishViaSocialApi({
+                post,
+                variants: fallbackPending,
+                assets,
+                profile: fallbackProfile,
+              });
+              for (const variant of fallbackPending) {
+                const next = fallbackOutcome.results.get(variant.platform);
+                if (!next) continue;
+                const previous = primaryOutcome.results.get(variant.platform);
+                const oldStatus = previous?.status ?? "assisted_required";
+                if (oldStatus !== next.status) {
+                  if (oldStatus === "published") summary.published -= 1;
+                  else if (oldStatus === "failed") summary.failed -= 1;
+                  else summary.assisted -= 1;
+                  if (next.status === "published") summary.published += 1;
+                  else if (next.status === "failed") summary.failed += 1;
+                  else summary.assisted += 1;
+                }
+                insertAttempt({
+                  postId,
+                  platform: variant.platform,
+                  accountId: null,
+                  result: next,
+                  request: {
+                    provider: "socialapi",
+                    profile:
+                      fallbackProfile.remote_id || fallbackProfile.profile_username,
+                    fallbackFrom: "uploadpost",
+                  },
+                  response: {
+                    status: next.status,
+                    externalId: next.externalId ?? null,
+                    error: next.error ?? fallbackOutcome.error ?? null,
+                  },
+                });
+                const index = summary.results.findIndex(
+                  (item) => item.platform === variant.platform
+                );
+                const entry = {
+                  platform: variant.platform,
+                  status: next.status,
+                  error: next.error,
+                };
+                if (index >= 0) summary.results[index] = entry;
+                else summary.results.push(entry);
+              }
+            } catch (fallbackError) {
+              for (const variant of fallbackPending) {
+                const result: PublishResult = {
+                  status: "assisted_required",
+                  error: `SocialAPI fallback failed: ${(fallbackError as Error).message}`,
+                };
+                insertAttempt({
+                  postId,
+                  platform: variant.platform,
+                  accountId: null,
+                  result,
+                  request: { provider: "socialapi", fallbackFrom: "uploadpost" },
+                });
+                summary.assisted += 1;
+                summary.results.push({
+                  platform: variant.platform,
+                  status: result.status,
+                  error: result.error,
+                });
+              }
+            }
+          }
         }
       }
     }

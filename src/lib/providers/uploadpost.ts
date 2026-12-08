@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { all, get, run } from "../db";
+import { signedAssetUrl } from "../assets";
 import { localAssetFullPath, publicR2Url } from "../storage";
 import { platformMeta } from "../platforms";
 import { truncate } from "../utils";
@@ -453,6 +454,11 @@ function chooseMedia(assets: AssetRow[]): { kind: MediaKind; assets: AssetRow[] 
 }
 
 function fileForAsset(asset: AssetRow): { blob: Blob; name: string } | { url: string } {
+  const publicUrl = signedAssetUrl(
+    asset.file_path,
+    asset.storage_provider === "r2" ? "r2" : "local"
+  );
+  if (publicUrl) return { url: publicUrl };
   if (asset.storage_provider === "r2") {
     const url = publicR2Url(asset.file_path);
     if (!url) {
@@ -574,6 +580,13 @@ function resultFromRecord(
       error: error || `Upload-Post failed for ${platform}.`,
     };
   }
+  if (!url && !externalId) {
+    return {
+      status: "assisted_required",
+      error:
+        "Upload-Post accepted the request but did not confirm a post ID or URL. Check Upload-Post before marking this target complete.",
+    };
+  }
   return {
     status: "published",
     externalId: externalId || undefined,
@@ -626,6 +639,41 @@ async function pollUpload(requestId: string, timeoutMs = 120_000): Promise<Map<s
     "upload_timeout",
     last
   );
+}
+
+type UploadStatusCheck =
+  | { state: "completed" | "failed"; results: Map<string, PublishResult> }
+  | { state: "not_found" | "processing" | "unreachable"; error: string };
+
+async function checkUploadStatus(requestId: string): Promise<UploadStatusCheck> {
+  try {
+    const payload = await apiCall<Record<string, unknown>>(
+      `/api/uploadposts/status?request_id=${encodeURIComponent(requestId)}`,
+      {},
+      25_000
+    );
+    const status = String(payload.status ?? "").toLowerCase();
+    if (status === "completed" || status === "failed") {
+      return { state: status as "completed" | "failed", results: mapResults(payload) };
+    }
+    if (status === "not_found") {
+      return { state: "not_found", error: "Upload-Post has no record of this request." };
+    }
+    return { state: "processing", error: "Upload-Post is still processing this upload." };
+  } catch (error) {
+    const body =
+      error instanceof UploadPostError ? (error.body as Record<string, unknown> | null) : null;
+    if (
+      (error instanceof UploadPostError && error.status === 404) ||
+      String(body?.status ?? "").toLowerCase() === "not_found"
+    ) {
+      return { state: "not_found", error: "Upload-Post has no record of this request." };
+    }
+    return {
+      state: "unreachable",
+      error: "Upload-Post could not be reached to verify whether the upload was accepted.",
+    };
+  }
 }
 
 export async function publishViaUploadPost(input: {
@@ -777,15 +825,44 @@ export async function publishViaUploadPost(input: {
       requestId: requestFromPayload || requestId,
     };
   } catch (error) {
-    if (error instanceof UploadPostError && error.code === "upload_timeout") {
-      for (const variant of supported) {
-        results.set(variant.platform, { status: "failed", error: error.message });
+    const timedOut =
+      (error instanceof UploadPostError && error.code === "upload_timeout") ||
+      (error as Error).name === "AbortError" ||
+      /aborted|timeout|fetch failed/i.test((error as Error).message);
+    if (timedOut) {
+      const check = await checkUploadStatus(requestId);
+      if (check.state === "completed" || check.state === "failed") {
+        for (const variant of supported) {
+          results.set(
+            variant.platform,
+            check.results.get(variant.platform) ?? {
+              status: "assisted_required",
+              error: "Upload-Post did not return a result for this platform.",
+            }
+          );
+        }
+        return { results, usage, requestId };
       }
-      return { results, usage, error: error.message, requestId };
+      if (check.state === "not_found") {
+        const message =
+          "Upload-Post did not receive this upload. Trying the secondary provider next.";
+        for (const variant of supported) {
+          results.set(variant.platform, { status: "assisted_required", error: message });
+        }
+        return { results, usage, fallbackAll: true, error: message, requestId };
+      }
+      const message =
+        check.state === "processing"
+          ? "Upload-Post is still processing this upload. Do not retry yet; check Upload-Post first to avoid a duplicate."
+          : "Could not verify whether Upload-Post accepted this upload. Do not retry yet; check Upload-Post first to avoid a duplicate.";
+      for (const variant of supported) {
+        results.set(variant.platform, { status: "failed", error: message });
+      }
+      return { results, usage, error: message, requestId };
     }
     const message = `Upload-Post could not be reached: ${(error as Error).message}`;
     for (const variant of supported) {
-      results.set(variant.platform, { status: "assisted_required", error: message });
+      results.set(variant.platform, { status: "failed", error: message });
     }
     return { results, usage, error: message, requestId };
   }

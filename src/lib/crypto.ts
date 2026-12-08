@@ -36,6 +36,10 @@ export function isEncryptionConfigured(): boolean {
   return Boolean(process.env.APP_ENCRYPTION_KEY) || Boolean(keyFileValue());
 }
 
+export function appSecret(): Buffer {
+  return encryptionKey();
+}
+
 export function encryptSecret(value: string): string {
   if (!value) return "";
   const key = encryptionKey();

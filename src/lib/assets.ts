@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { getAppUrl } from "./app-url";
+import { appSecret } from "./crypto";
 
 const ASSET_DIR = path.join(process.cwd(), "storage", "assets");
 export const ASSET_MAX_BYTES = 50 * 1024 * 1024;
@@ -22,6 +24,31 @@ export function assetUrl(relativePath: string, provider: "local" | "r2" = "local
   }
   const relative = normalized.replace(/^storage\//, "");
   return `/api/files/${relative}`;
+}
+
+/**
+ * A short-lived public URL that Upload-Post / SocialAPI can fetch.
+ * The normal /api/files route requires a session; remote publishers cannot use it.
+ */
+export function signedAssetUrl(
+  relativePath: string,
+  provider: "local" | "r2" = "local",
+  ttlSeconds = 6 * 60 * 60
+): string | null {
+  const normalized = relativePath.replace(/\\/g, "/");
+  if (provider === "r2") {
+    const base = (process.env.R2_PUBLIC_BASE_URL || "").replace(/\/$/, "");
+    return base ? `${base}/${normalized}` : null;
+  }
+  const base = getAppUrl().replace(/\/$/, "");
+  if (!base || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base)) return null;
+  const relative = normalized.replace(/^storage\//, "");
+  const expires = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const signature = crypto
+    .createHmac("sha256", appSecret())
+    .update(`${relative}:${expires}`)
+    .digest("base64url");
+  return `${base}/api/publish-assets/${relative}?expires=${expires}&signature=${signature}`;
 }
 
 export function saveAssetBuffer(buffer: Buffer, originalName: string, mimeType: string) {
