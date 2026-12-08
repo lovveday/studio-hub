@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, canManageBrand } from "@/lib/auth";
 import { getActiveBrand } from "@/lib/brand-context";
 import { get } from "@/lib/db";
 import { consumeOAuthState, completeOAuth, isOAuthPlatform } from "@/lib/oauth";
@@ -14,6 +14,11 @@ export async function GET(
 ) {
   const user = await getSessionUser();
   if (!user) return NextResponse.redirect(new URL("/login", request.url));
+  if (!canManageBrand(user)) {
+    return NextResponse.redirect(
+      new URL("/settings?error=Only+owners+and+managers+can+connect+channels.", request.url)
+    );
+  }
   const { platform } = await params;
   if (!isOAuthPlatform(platform)) {
     return NextResponse.redirect(new URL("/settings?error=Unknown+platform", request.url));

@@ -18,7 +18,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { requireUser, canEditPosts } from "@/lib/auth";
 import { getActiveBrand } from "@/lib/brand-context";
 import {
   getBrand,
@@ -91,6 +91,7 @@ export default async function PostDetailPage({
   }>;
 }) {
   const user = await requireUser();
+  const canEdit = canEditPosts(user);
   const activeBrand = await getActiveBrand();
   const { id } = await params;
   const query = await searchParams;
@@ -174,7 +175,7 @@ export default async function PostDetailPage({
         description={post.idea || "No brief yet."}
         actions={
           <>
-            {post.status !== "published" ? (
+            {post.status !== "published" && canEdit ? (
               <>
                 <form action={approvePostAction}>
                   <input type="hidden" name="postId" value={post.id} />
@@ -208,13 +209,15 @@ export default async function PostDetailPage({
             ) : (
               <Badge tone="teal">Published</Badge>
             )}
-            <form action={createShareLinkAction}>
-              <input type="hidden" name="postId" value={post.id} />
-              <Button type="submit" variant="outline" size="sm">
-                <Share2 className="h-3.5 w-3.5" />
-                {post.share_token ? "Refresh client link" : "Client link"}
-              </Button>
-            </form>
+            {canEdit ? (
+              <form action={createShareLinkAction}>
+                <input type="hidden" name="postId" value={post.id} />
+                <Button type="submit" variant="outline" size="sm">
+                  <Share2 className="h-3.5 w-3.5" />
+                  {post.share_token ? "Refresh client link" : "Client link"}
+                </Button>
+              </form>
+            ) : null}
           </>
         }
       />

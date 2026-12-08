@@ -84,7 +84,10 @@ export async function connectProviderProfileAction(formData: FormData) {
 }
 
 export async function refreshProviderProfileAction() {
-  await requireUser();
+  const user = await requireUser();
+  if (!canManageBrand(user)) {
+    settingsRedirect("Only owners and managers can refresh publishing.", "error");
+  }
   const brand = await getActiveBrand();
   const profile = providerProfileForBrand(brand.id);
   if (!profile) {
@@ -113,7 +116,10 @@ export async function refreshProviderProfileAction() {
 }
 
 export async function removeProviderProfileAction() {
-  await requireUser();
+  const user = await requireUser();
+  if (!canManageBrand(user)) {
+    settingsRedirect("Only owners and managers can remove publishing.", "error");
+  }
   const brand = await getActiveBrand();
   deleteProviderProfile(brand.id);
   revalidatePath("/settings");

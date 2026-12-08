@@ -171,35 +171,37 @@ export async function connectSocialApiAction(formData: FormData) {
   const brand = await getActiveBrand();
   const platform = String(formData.get("platform") ?? "");
   if (!platform) messageRedirect("Choose a platform to connect.", false);
+  let url = "";
   try {
-    const url = await socialApiConnectUrl(brand.id, brand.name, platform);
-    logActivity({
-      brandId: brand.id,
-      userId: user.id,
-      action: "Started SocialAPI connection",
-      entity: "provider",
-      entityId: "socialapi",
-      detail: platform,
-    });
-    redirect(url);
+    url = await socialApiConnectUrl(brand.id, brand.name, platform);
   } catch (error) {
     messageRedirect((error as Error).message, false);
   }
+  logActivity({
+    brandId: brand.id,
+    userId: user.id,
+    action: "Started SocialAPI connection",
+    entity: "provider",
+    entityId: "socialapi",
+    detail: platform,
+  });
+  // redirect() throws NEXT_REDIRECT. Keep it outside the try/catch or the
+  // catch reports "NEXT_REDIRECT" as a provider error.
+  redirect(url);
 }
 
 export async function refreshSocialApiAction() {
   const user = await ownerOrRedirect();
   const brand = await getActiveBrand();
+  let message = "";
   try {
     const profile = await refreshSocialApiProfile(brand.id);
-    revalidatePath("/settings");
-    messageRedirect(
-      profile.connectedPlatforms.length
-        ? `SocialAPI connected: ${profile.connectedPlatforms.join(", ")}.`
-        : "SocialAPI brand found, but no social accounts are linked yet.",
-      true
-    );
+    message = profile.connectedPlatforms.length
+      ? `SocialAPI connected: ${profile.connectedPlatforms.join(", ")}.`
+      : "SocialAPI brand found, but no social accounts are linked yet.";
   } catch (error) {
     messageRedirect((error as Error).message, false);
   }
+  revalidatePath("/settings");
+  messageRedirect(message, true);
 }

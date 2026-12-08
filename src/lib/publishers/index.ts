@@ -103,6 +103,17 @@ export async function publishPost(postId: string, userId: string | null): Promis
   if (post.status === "published") {
     return { published: 0, assisted: 0, failed: 0, total: 0, results: [] };
   }
+  // Claim the post atomically. Without this, the worker can start the same
+  // scheduled post again on its next 60-second tick while the first run is
+  // still uploading, producing duplicate live posts.
+  const claimed = run(
+    `UPDATE posts SET status = 'publishing', updated_at = ?
+     WHERE id = ? AND status NOT IN ('published', 'publishing')`,
+    [new Date().toISOString(), postId]
+  );
+  if (Number(claimed.changes ?? 0) === 0) {
+    return { published: 0, assisted: 0, failed: 0, total: 0, results: [] };
+  }
 
   const variants = getPostVariants(postId);
   const assets = listPostAssets(postId).map((row) => row.asset);

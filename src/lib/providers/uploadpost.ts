@@ -734,6 +734,7 @@ export async function publishViaUploadPost(input: {
         ? "/api/upload_photos"
         : "/api/upload_text";
   let form: FormData;
+  let providerRequestId = requestId;
   try {
     form = buildForm({
       post: input.post,
@@ -790,9 +791,10 @@ export async function publishViaUploadPost(input: {
     const updatedUsage = recordUsageFromPayload(payload) ?? incrementUsage();
     let mapped = mapResults(payload);
     const requestFromPayload = String(payload.request_id ?? "");
-    if (mapped.size === 0 && (requestFromPayload || requestId)) {
+    providerRequestId = requestFromPayload || requestId;
+    if (mapped.size === 0 && providerRequestId) {
       try {
-        mapped = await pollUpload(requestFromPayload || requestId);
+        mapped = await pollUpload(providerRequestId, 300_000);
       } catch (error) {
         const message = (error as Error).message;
         for (const variant of supported) {
@@ -805,7 +807,7 @@ export async function publishViaUploadPost(input: {
           results,
           usage: updatedUsage,
           error: message,
-          requestId: requestFromPayload || requestId,
+          requestId: providerRequestId,
         };
       }
     }
@@ -822,7 +824,7 @@ export async function publishViaUploadPost(input: {
     return {
       results,
       usage: updatedUsage,
-      requestId: requestFromPayload || requestId,
+      requestId: providerRequestId,
     };
   } catch (error) {
     const timedOut =
@@ -830,7 +832,7 @@ export async function publishViaUploadPost(input: {
       (error as Error).name === "AbortError" ||
       /aborted|timeout|fetch failed/i.test((error as Error).message);
     if (timedOut) {
-      const check = await checkUploadStatus(requestId);
+      const check = await checkUploadStatus(providerRequestId);
       if (check.state === "completed" || check.state === "failed") {
         for (const variant of supported) {
           results.set(

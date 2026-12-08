@@ -118,6 +118,7 @@ const statusMap: Record<string, { label: string; tone: "neutral" | "coral" | "te
   approved: { label: "Approved", tone: "teal" },
   scheduled: { label: "Scheduled", tone: "ink" },
   ready: { label: "Ready to post", tone: "coral" },
+  publishing: { label: "Publishing", tone: "gold" },
   published: { label: "Published", tone: "teal" },
   failed: { label: "Failed", tone: "red" },
   needs_review_fact: { label: "Pending fact", tone: "gold" },

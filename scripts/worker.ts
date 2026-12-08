@@ -61,6 +61,13 @@ async function tick() {
   let overdueCount = 0;
   let storyCount = 0;
 
+  // Reclaim posts whose publish process died mid-flight. A normal publish is
+  // capped well below this; this prevents a crash from stranding a post.
+  run(
+    "UPDATE posts SET status = 'scheduled', updated_at = ? WHERE status = 'publishing' AND updated_at < ?",
+    [nowIso, new Date(Date.now() - 15 * 60 * 1000).toISOString()]
+  );
+
   const due = all<Post>(
     `SELECT * FROM posts WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ?`,
     [nowIso]

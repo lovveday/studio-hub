@@ -66,3 +66,11 @@ export function canManageBrand(user: User): boolean {
 export function canApprove(user: User): boolean {
   return user.role === "owner" || user.role === "manager";
 }
+
+export function canEditPosts(user: User): boolean {
+  return user.role === "owner" || user.role === "manager" || user.role === "editor";
+}
+
+export function canPublish(user: User): boolean {
+  return canEditPosts(user);
+}

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, canApprove } from "@/lib/auth";
+import { requireUser, canApprove, canEditPosts } from "@/lib/auth";
 import { getActiveBrand } from "@/lib/brand-context";
 import { get, run } from "@/lib/db";
 import { uuid, randomToken } from "@/lib/password";
@@ -33,6 +33,7 @@ function platformsFromForm(formData: FormData): Platform[] {
 
 export async function createPostAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to create posts.");
   const brand = await getActiveBrand();
   const title = String(formData.get("title") ?? "").trim();
   const idea = String(formData.get("idea") ?? "").trim();
@@ -99,16 +100,20 @@ export async function createPostAction(formData: FormData) {
 
 export async function updatePostAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to edit posts.");
+  const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
-  if (!post) redirect("/calendar");
+  if (!post || post.brand_id !== brand.id) redirect("/calendar");
   const title = String(formData.get("title") ?? post.title).trim();
   const idea = String(formData.get("idea") ?? post.idea);
   const scheduledAt = parseDate(formData.get("scheduledAt"));
-  run("UPDATE posts SET title = ?, idea = ?, scheduled_at = ?, updated_at = ? WHERE id = ?", [
+  const nextStatus = !scheduledAt && post.status === "scheduled" ? (post.approved_at ? "approved" : "needs_review") : post.status;
+  run("UPDATE posts SET title = ?, idea = ?, scheduled_at = ?, status = ?, updated_at = ? WHERE id = ?", [
     title,
     idea,
     scheduledAt,
+    nextStatus,
     new Date().toISOString(),
     postId,
   ]);
@@ -141,6 +146,7 @@ export async function updatePostAction(formData: FormData) {
 
 export async function generateVariantsAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to edit posts.");
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
   if (!post) redirect("/calendar");
@@ -216,9 +222,11 @@ export async function approvePostAction(formData: FormData) {
 
 export async function schedulePostAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to edit posts.");
+  const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
-  if (!post) redirect("/calendar");
+  if (!post || post.brand_id !== brand.id) redirect("/calendar");
   const scheduledAt = parseDate(formData.get("scheduledAt"));
   if (!scheduledAt) redirect(`/posts/${postId}?error=Choose a valid date and time.`);
   const approved = Boolean(post.approved_at);
@@ -243,9 +251,11 @@ export async function schedulePostAction(formData: FormData) {
 
 export async function markPublishedAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to edit posts.");
+  const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
-  if (!post) redirect("/calendar");
+  if (!post || post.brand_id !== brand.id) redirect("/calendar");
   run("UPDATE posts SET status = 'published', updated_at = ? WHERE id = ?", [
     new Date().toISOString(),
     postId,
@@ -266,9 +276,11 @@ export async function markPublishedAction(formData: FormData) {
 
 export async function createShareLinkAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to share posts.");
+  const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
-  if (!post) redirect("/calendar");
+  if (!post || post.brand_id !== brand.id) redirect("/calendar");
   const token = post.share_token || randomToken(18);
   run("UPDATE posts SET share_token = ?, updated_at = ? WHERE id = ?", [
     token,
@@ -288,9 +300,11 @@ export async function createShareLinkAction(formData: FormData) {
 
 export async function deletePostAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to delete posts.");
+  const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
-  if (!post) redirect("/calendar");
+  if (!post || post.brand_id !== brand.id) redirect("/calendar");
   run("DELETE FROM posts WHERE id = ?", [postId]);
   logActivity({
     brandId: post.brand_id,
@@ -307,9 +321,11 @@ export async function deletePostAction(formData: FormData) {
 
 export async function markReadyAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to edit posts.");
+  const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
-  if (!post) redirect("/calendar");
+  if (!post || post.brand_id !== brand.id) redirect("/calendar");
   run("UPDATE posts SET status = 'ready', updated_at = ? WHERE id = ?", [
     new Date().toISOString(),
     postId,
@@ -329,6 +345,7 @@ export async function markReadyAction(formData: FormData) {
 
 export async function removePostAssetAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to edit posts.");
   const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const mediaId = String(formData.get("mediaId") ?? "");
@@ -363,9 +380,11 @@ export async function removePostAssetAction(formData: FormData) {
 
 export async function publishNowAction(formData: FormData) {
   const user = await requireUser();
+  if (!canEditPosts(user)) redirect("/calendar?error=You do not have permission to publish posts.");
+  const brand = await getActiveBrand();
   const postId = String(formData.get("postId") ?? "");
   const post = getPost(postId);
-  if (!post) redirect("/calendar");
+  if (!post || post.brand_id !== brand.id) redirect("/calendar");
   const summary = await publishPost(postId, user.id);
   revalidatePath(`/posts/${postId}`);
   revalidatePath("/calendar");

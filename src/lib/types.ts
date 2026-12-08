@@ -75,6 +75,7 @@ export type PostStatus =
   | "approved"
   | "scheduled"
   | "ready"
+  | "publishing"
   | "published"
   | "failed";
 
