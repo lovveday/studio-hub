@@ -2,6 +2,8 @@ import "./load-env";
 import crypto from "node:crypto";
 import { all, get, run } from "../src/lib/db";
 import { publishPost } from "../src/lib/publishers";
+import { getPost, getPostVariants, listPublishAttempts } from "../src/lib/data";
+import { reconcileUploadPostRequest } from "../src/lib/providers/uploadpost";
 import {
   dueStoryPlans,
   markStoryReady,
@@ -50,6 +52,74 @@ function log(action: string, detail: string) {
   );
 }
 
+async function reconcilePendingUploads() {
+  const rows = all<{ id: string; post_id: string; platform: string; request_json: string }>(
+    `SELECT id, post_id, platform, request_json
+     FROM publish_attempts
+     WHERE status = 'retrying' AND created_at > ?`,
+    [new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()]
+  );
+  const groups = new Map<string, { postId: string; requestId: string; rows: typeof rows }>();
+  for (const row of rows) {
+    let requestId = "";
+    try {
+      requestId = String((JSON.parse(row.request_json || "{}") as { requestId?: string }).requestId || "");
+    } catch {
+      requestId = "";
+    }
+    if (!requestId) continue;
+    const key = `${row.post_id}:${requestId}`;
+    const group = groups.get(key) ?? { postId: row.post_id, requestId, rows: [] };
+    group.rows.push(row);
+    groups.set(key, group);
+  }
+
+  for (const group of groups.values()) {
+    const results = await reconcileUploadPostRequest(group.requestId);
+    if (!results) continue;
+    for (const row of group.rows) {
+      const result = results.get(row.platform);
+      if (!result) continue;
+      run(
+        `UPDATE publish_attempts
+         SET status = ?, external_id = ?, external_url = ?, error = ?, response_json = ?
+         WHERE id = ?`,
+        [
+          result.status,
+          result.externalId ?? null,
+          result.externalUrl ?? null,
+          result.error ?? null,
+          JSON.stringify({ status: result.status, externalId: result.externalId ?? null }),
+          row.id,
+        ]
+      );
+    }
+    const post = getPost(group.postId);
+    if (!post || post.status === "published") continue;
+    const variants = getPostVariants(group.postId);
+    const latest = new Map<string, string>();
+    for (const attempt of listPublishAttempts(group.postId)) {
+      if (!latest.has(attempt.platform)) latest.set(attempt.platform, attempt.status);
+    }
+    const published = variants.filter((variant) => latest.get(variant.platform) === "published").length;
+    const failed = variants.filter((variant) => latest.get(variant.platform) === "failed").length;
+    const status = published === variants.length ? "published" : published > 0 || failed < variants.length ? "ready" : "failed";
+    run("UPDATE posts SET status = ?, updated_at = ? WHERE id = ?", [status, new Date().toISOString(), group.postId]);
+    log("Reconciled publish", `${post.title}: ${published}/${variants.length} confirmed · ${failed} failed`);
+    for (const user of all<UserRow>("SELECT id, name FROM users")) {
+      notify({
+        userId: user.id,
+        brandId: post.brand_id,
+        type: "publish",
+        title: status === "published" ? "Post published" : "Publish partially confirmed",
+        body: `${published} of ${variants.length} targets confirmed${failed ? ` · ${failed} failed` : ""}.`,
+        link: `/posts/${post.id}`,
+        dedupeKey: `reconcile:${post.id}:${published}:${failed}`,
+      });
+    }
+  }
+}
+
 async function tick() {
   const users = all<UserRow>("SELECT id, name FROM users");
   const now = new Date();
@@ -67,6 +137,8 @@ async function tick() {
     "UPDATE posts SET status = 'scheduled', updated_at = ? WHERE status = 'publishing' AND updated_at < ?",
     [nowIso, new Date(Date.now() - 15 * 60 * 1000).toISOString()]
   );
+
+  await reconcilePendingUploads();
 
   const due = all<Post>(
     `SELECT * FROM posts WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ?`,

@@ -137,11 +137,17 @@ export default async function PostDetailPage({
     .split(",")
     .map((claim) => claim.trim().toLowerCase())
     .filter(Boolean);
+  const imageCount = media.filter(({ asset }) => asset.kind === "image").length;
+  const videoCount = media.filter(({ asset }) => asset.kind === "video").length;
   const safety = variants.map((variant) => {
     const total = [variant.caption, variant.hashtags].filter(Boolean).join("\n\n").length;
     const limit = platformMeta(variant.platform).limit;
     const text = `${variant.caption} ${variant.hashtags}`.toLowerCase();
     const hits = banned.filter((claim) => text.includes(claim));
+    const mediaError =
+      variant.platform === "x" && !videoCount && imageCount > 4
+        ? `X allows up to 4 images per post; this post has ${imageCount}. Remove ${imageCount - 4} for X or post them separately.`
+        : "";
     return {
       platform: variant.platform,
       over: total > limit,
@@ -149,9 +155,12 @@ export default async function PostDetailPage({
       limit,
       noFirstComment: !variant.first_comment.trim(),
       bannedHits: hits,
+      mediaError,
     };
   });
-  const issues = safety.filter((row) => row.over || row.noFirstComment || row.bannedHits.length > 0);
+  const issues = safety.filter(
+    (row) => row.over || row.noFirstComment || row.bannedHits.length > 0 || row.mediaError
+  );
 
   return (
     <div className="space-y-6 fade-up">
@@ -546,7 +555,7 @@ export default async function PostDetailPage({
             <div className="divide-y divide-line/70">
               {safety.map((row) => {
                 const meta = platformMeta(row.platform);
-                const ok = !row.over && !row.noFirstComment && row.bannedHits.length === 0;
+                const ok = !row.over && !row.noFirstComment && row.bannedHits.length === 0 && !row.mediaError;
                 return (
                   <div key={row.platform} className="flex items-start gap-2.5 px-5 py-3">
                     {ok ? (
@@ -558,6 +567,7 @@ export default async function PostDetailPage({
                       <p className="text-[11px] font-semibold text-ink">{meta.label}</p>
                       <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
                         {row.over ? `Over the ${row.limit} character limit. ` : ""}
+                        {row.mediaError ? `${row.mediaError} ` : ""}
                         {row.noFirstComment ? "First comment is empty. " : ""}
                         {row.bannedHits.length ? `Banned claim: ${row.bannedHits.join(", ")}.` : ""}
                         {ok ? `${row.total}/${row.limit} characters · first comment ready.` : ""}

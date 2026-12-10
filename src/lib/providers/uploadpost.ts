@@ -527,6 +527,14 @@ function buildForm(input: {
     }
   }
 
+  const instagram = input.variants.find((variant) => variant.platform === "instagram");
+  if (instagram?.collaborators.trim()) {
+    form.append("collaborators", instagram.collaborators.trim());
+  }
+  if (instagram?.user_tags.trim()) {
+    form.append("user_tags", instagram.user_tags.trim());
+  }
+
   if (input.media.kind === "video") {
     const file = fileForAsset(input.media.assets[0]);
     if ("url" in file) {
@@ -645,6 +653,13 @@ type UploadStatusCheck =
   | { state: "completed" | "failed"; results: Map<string, PublishResult> }
   | { state: "not_found" | "processing" | "unreachable"; error: string };
 
+export async function reconcileUploadPostRequest(
+  requestId: string
+): Promise<Map<string, PublishResult> | null> {
+  const check = await checkUploadStatus(requestId);
+  return check.state === "completed" || check.state === "failed" ? check.results : null;
+}
+
 async function checkUploadStatus(requestId: string): Promise<UploadStatusCheck> {
   try {
     const payload = await apiCall<Record<string, unknown>>(
@@ -708,6 +723,17 @@ export async function publishViaUploadPost(input: {
   const media = chooseMedia(input.assets);
   const supported: PostVariant[] = [];
   for (const variant of input.variants) {
+    if (
+      variant.platform === "x" &&
+      media.kind === "photos" &&
+      media.assets.length > 4
+    ) {
+      results.set(variant.platform, {
+        status: "assisted_required",
+        error: `X allows up to 4 images per post; this post has ${media.assets.length}. Remove ${media.assets.length - 4} for X or post them separately.`,
+      });
+      continue;
+    }
     if (supportsPlatform(variant.platform, media.kind)) {
       supported.push(variant);
     } else {
@@ -799,8 +825,8 @@ export async function publishViaUploadPost(input: {
         const message = (error as Error).message;
         for (const variant of supported) {
           results.set(variant.platform, {
-            status: "assisted_required",
-            error: message,
+            status: "retrying",
+            error: `${message} Studio Hub will recheck this request in the background.`,
           });
         }
         return {
@@ -855,16 +881,16 @@ export async function publishViaUploadPost(input: {
       }
       const message =
         check.state === "processing"
-          ? "Upload-Post is still processing this upload. Do not retry yet; check Upload-Post first to avoid a duplicate."
-          : "Could not verify whether Upload-Post accepted this upload. Do not retry yet; check Upload-Post first to avoid a duplicate.";
+          ? "Upload-Post is still processing this upload. Studio Hub will recheck it in the background."
+          : "Could not verify whether Upload-Post accepted this upload yet. Studio Hub will recheck it in the background.";
       for (const variant of supported) {
-        results.set(variant.platform, { status: "failed", error: message });
+        results.set(variant.platform, { status: "retrying", error: message });
       }
       return { results, usage, error: message, requestId };
     }
     const message = `Upload-Post could not be reached: ${(error as Error).message}`;
     for (const variant of supported) {
-      results.set(variant.platform, { status: "failed", error: message });
+      results.set(variant.platform, { status: "retrying", error: message });
     }
     return { results, usage, error: message, requestId };
   }

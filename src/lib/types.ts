@@ -101,6 +101,8 @@ export type PostVariant = {
   caption: string;
   hashtags: string;
   first_comment: string;
+  collaborators: string;
+  user_tags: string;
   media_path: string | null;
   created_at: string;
 };

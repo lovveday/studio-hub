@@ -8,7 +8,7 @@ export type PublishInput = {
 };
 
 export type PublishResult = {
-  status: "published" | "assisted_required" | "failed";
+  status: "published" | "assisted_required" | "failed" | "retrying";
   externalId?: string;
   externalUrl?: string;
   error?: string;

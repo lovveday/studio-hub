@@ -12,9 +12,17 @@ type Variant = {
   caption: string;
   hashtags: string;
   first_comment: string;
+  collaborators: string;
+  user_tags: string;
 };
 
-type Draft = { caption: string; hashtags: string; firstComment: string };
+type Draft = {
+  caption: string;
+  hashtags: string;
+  firstComment: string;
+  collaborators: string;
+  userTags: string;
+};
 
 export function PostVariantTabs({
   variants,
@@ -36,6 +44,8 @@ export function PostVariantTabs({
           caption: variant.caption,
           hashtags: variant.hashtags,
           firstComment: variant.first_comment,
+          collaborators: variant.collaborators ?? "",
+          userTags: variant.user_tags ?? "",
         },
       ])
     )
@@ -54,6 +64,8 @@ export function PostVariantTabs({
     caption: activeVariant.caption,
     hashtags: activeVariant.hashtags,
     firstComment: activeVariant.first_comment,
+    collaborators: activeVariant.collaborators ?? "",
+    userTags: activeVariant.user_tags ?? "",
   };
   const meta = platformMeta(activeVariant.platform);
   const combined = [draft.caption, draft.hashtags].filter(Boolean).join("\n\n");
@@ -63,7 +75,7 @@ export function PostVariantTabs({
     setDrafts((current) => ({
       ...current,
       [platform]: {
-        ...(current[platform] ?? { caption: "", hashtags: "", firstComment: "" }),
+        ...(current[platform] ?? { caption: "", hashtags: "", firstComment: "", collaborators: "", userTags: "" }),
         [field]: value,
       },
     }));
@@ -101,6 +113,8 @@ export function PostVariantTabs({
               caption: variant.caption,
               hashtags: variant.hashtags,
               firstComment: variant.first_comment,
+              collaborators: variant.collaborators ?? "",
+              userTags: variant.user_tags ?? "",
             };
             const total = [current.caption, current.hashtags].filter(Boolean).join("\n\n").length;
             const over = total > platform.limit;
@@ -158,6 +172,38 @@ export function PostVariantTabs({
                     placeholder="The comment you post immediately after publishing…"
                   />
                 </div>
+                {variant.platform === "instagram" ? (
+                  <div className="grid gap-2 rounded-xl border border-line bg-cream/25 p-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[10px] font-semibold text-ink/70" htmlFor={`collaborators_${variant.platform}`}>
+                        Instagram collaborators
+                      </label>
+                      <input
+                        id={`collaborators_${variant.platform}`}
+                        name={`collaborators_${variant.platform}`}
+                        value={current.collaborators}
+                        onChange={(event) => update(variant.platform, "collaborators", event.target.value)}
+                        placeholder="user1, user2, user3"
+                        className="h-9 w-full rounded-lg border border-line bg-white px-2.5 text-[11px] text-ink focus:outline-none focus:ring-2 focus:ring-coral/15"
+                      />
+                      <p className="mt-1 text-[9px] text-muted">Up to 3 usernames. Feed posts and Reels only.</p>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] font-semibold text-ink/70" htmlFor={`user_tags_${variant.platform}`}>
+                        Tagged accounts
+                      </label>
+                      <input
+                        id={`user_tags_${variant.platform}`}
+                        name={`user_tags_${variant.platform}`}
+                        value={current.userTags}
+                        onChange={(event) => update(variant.platform, "userTags", event.target.value)}
+                        placeholder="user1, user2"
+                        className="h-9 w-full rounded-lg border border-line bg-white px-2.5 text-[11px] text-ink focus:outline-none focus:ring-2 focus:ring-coral/15"
+                      />
+                      <p className="mt-1 text-[9px] text-muted">Video/Reel and Story tags. Photo tags need coordinates.</p>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             );
           })}

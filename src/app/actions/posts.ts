@@ -123,9 +123,11 @@ export async function updatePostAction(formData: FormData) {
     const caption = String(formData.get(`caption_${variant.platform}`) ?? variant.caption);
     const hashtags = String(formData.get(`hashtags_${variant.platform}`) ?? variant.hashtags);
     const firstComment = String(formData.get(`first_comment_${variant.platform}`) ?? variant.first_comment);
+    const collaborators = String(formData.get(`collaborators_${variant.platform}`) ?? variant.collaborators ?? "");
+    const userTags = String(formData.get(`user_tags_${variant.platform}`) ?? variant.user_tags ?? "");
     run(
-      "UPDATE post_variants SET caption = ?, hashtags = ?, first_comment = ? WHERE id = ?",
-      [caption, hashtags, firstComment, variant.id]
+      "UPDATE post_variants SET caption = ?, hashtags = ?, first_comment = ?, collaborators = ?, user_tags = ? WHERE id = ?",
+      [caption, hashtags, firstComment, collaborators, userTags, variant.id]
     );
   }
 
