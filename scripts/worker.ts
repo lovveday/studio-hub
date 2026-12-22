@@ -4,6 +4,7 @@ import { all, get, run } from "../src/lib/db";
 import { publishPost } from "../src/lib/publishers";
 import { getPost, getPostVariants, listPublishAttempts } from "../src/lib/data";
 import { reconcileUploadPostRequest } from "../src/lib/providers/uploadpost";
+import { syncAnalytics } from "../src/lib/analytics";
 import {
   dueStoryPlans,
   markStoryReady,
@@ -14,6 +15,7 @@ import {
 import type { Post, StoryPlatform } from "../src/lib/types";
 
 const TICK_MS = 60_000;
+let lastAnalyticsSync = 0;
 
 type UserRow = { id: string; name: string };
 
@@ -139,6 +141,15 @@ async function tick() {
   );
 
   await reconcilePendingUploads();
+
+  if (Date.now() - lastAnalyticsSync > 30 * 60 * 1000) {
+    lastAnalyticsSync = Date.now();
+    try {
+      await syncAnalytics();
+    } catch (error) {
+      log("Analytics sync failed", (error as Error).message);
+    }
+  }
 
   const due = all<Post>(
     `SELECT * FROM posts WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ?`,

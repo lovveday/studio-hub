@@ -15,6 +15,7 @@ import {
 import { requireUser } from "@/lib/auth";
 import { getActiveBrand } from "@/lib/brand-context";
 import {
+  countPublishedViaHub,
   getBrandProfile,
   getDashboardData,
   listFacts,
@@ -73,6 +74,7 @@ export default async function DashboardPage() {
     color: platformMeta(platform.platform).color,
   }));
   const spark = data.metrics.series.map((point) => point.reach);
+  const publishedViaHub = countPublishedViaHub(brand.id);
 
   return (
     <div className="space-y-6 fade-up">
@@ -104,7 +106,7 @@ export default async function DashboardPage() {
         </Notice>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <MetricCard
           label="Reach · 7 days"
           value={new Intl.NumberFormat("en-GB", { notation: "compact" }).format(data.metrics.reach)}
@@ -123,9 +125,15 @@ export default async function DashboardPage() {
         />
         <MetricCard
           label="On the runway"
-          value={String(data.counts.scheduled + data.counts.approved)}
+          value={String(data.counts.upcoming)}
           detail={`${data.counts.needsReview} waiting for review · ${data.counts.overdueDrafts} overdue`}
           tone="ink"
+        />
+        <MetricCard
+          label="Posted via Studio Hub"
+          value={String(publishedViaHub)}
+          detail="Brand posts with a confirmed publisher result"
+          tone="coral"
         />
         <MetricCard
           label="Comments waiting"

@@ -119,6 +119,7 @@ export type PostCounts = {
   published: number;
   overdueDrafts: number;
   ready: number;
+  upcoming: number;
 };
 
 export function getPostCounts(brandId: string): PostCounts {
@@ -134,6 +135,12 @@ export function getPostCounts(brandId: string): PostCounts {
        AND status IN ('draft','needs_review','approved')`,
     [brandId, now]
   );
+  const upcoming = get<{ c: number }>(
+    `SELECT count(*) AS c FROM posts
+     WHERE brand_id = ? AND scheduled_at IS NOT NULL AND scheduled_at >= ?
+       AND status IN ('scheduled','approved')`,
+    [brandId, now]
+  );
   return {
     total: Object.values(map).reduce((sum, value) => sum + value, 0),
     scheduled: map.scheduled ?? 0,
@@ -142,7 +149,21 @@ export function getPostCounts(brandId: string): PostCounts {
     published: map.published ?? 0,
     overdueDrafts: Number(overdue?.c ?? 0),
     ready: map.ready ?? 0,
+    upcoming: Number(upcoming?.c ?? 0),
   };
+}
+
+export function countPublishedViaHub(brandId: string): number {
+  const row = get<{ c: number }>(
+    `SELECT count(DISTINCT pa.post_id) AS c
+     FROM publish_attempts pa
+     JOIN posts p ON p.id = pa.post_id
+     WHERE p.brand_id = ? AND pa.status = 'published'
+       AND (pa.request_json LIKE '%"provider":"uploadpost"%'
+         OR pa.request_json LIKE '%"provider":"socialapi"%')`,
+    [brandId]
+  );
+  return Number(row?.c ?? 0);
 }
 
 export function listKnowledge(brandId: string, limit = 100): KnowledgeItem[] {

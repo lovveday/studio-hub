@@ -251,6 +251,7 @@ export type RemoteProfile = {
   displayName: string;
   connectedPlatforms: string[];
   needsReconnect: boolean;
+  facebookPageId?: string;
   raw: unknown;
 };
 
@@ -273,6 +274,7 @@ function remoteProfileFromPayload(payload: unknown): RemoteProfile {
     displayName: String(profile.display_name ?? profile.username ?? ""),
     connectedPlatforms: parseConnectedPlatforms(accounts),
     needsReconnect,
+    facebookPageId: String(profile.facebook_page_id ?? "") || undefined,
     raw: payload,
   };
 }
@@ -282,6 +284,56 @@ export async function fetchRemoteProfile(username: string): Promise<RemoteProfil
     `/api/uploadposts/users/${encodeURIComponent(username)}`
   );
   return remoteProfileFromPayload(payload);
+}
+
+export async function fetchProfileAnalytics(
+  username: string,
+  platforms: string[],
+  facebookPageId?: string
+): Promise<Record<string, Record<string, unknown>>> {
+  const query = new URLSearchParams({ platforms: platforms.join(",") });
+  if (facebookPageId) query.set("page_id", facebookPageId);
+  return apiCall<Record<string, Record<string, unknown>>>(
+    `/api/analytics/${encodeURIComponent(username)}?${query.toString()}`,
+    {},
+    90_000
+  );
+}
+
+export async function fetchPostAnalytics(
+  username: string,
+  platform: string,
+  platformPostId: string
+): Promise<Record<string, unknown>> {
+  const query = new URLSearchParams({
+    platform_post_id: platformPostId,
+    platform,
+    user: username,
+  });
+  return apiCall<Record<string, unknown>>(
+    `/api/uploadposts/post-analytics?${query.toString()}`,
+    {},
+    60_000
+  );
+}
+
+export async function fetchPostComments(
+  username: string,
+  platform: string,
+  platformPostId: string
+): Promise<Array<Record<string, unknown>>> {
+  const query = new URLSearchParams({
+    platform,
+    user: username,
+    post_id: platformPostId,
+    limit: "50",
+  });
+  const payload = await apiCall<{ comments?: Array<Record<string, unknown>> }>(
+    `/api/uploadposts/comments?${query.toString()}`,
+    {},
+    60_000
+  );
+  return payload.comments ?? [];
 }
 
 export async function createRemoteProfile(
