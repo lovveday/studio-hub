@@ -129,6 +129,23 @@ export default async function ComposerPage({
               </div>
             </div>
 
+            <div className="grid gap-4 rounded-xl border border-line bg-cream/25 p-3 sm:grid-cols-2">
+              <Field
+                label="Instagram collaborators"
+                htmlFor="collaborators"
+                hint="Up to 3 usernames, comma separated. Used only if Instagram is selected. Feed/Reels."
+              >
+                <Input id="collaborators" name="collaborators" placeholder="user1, user2, user3" />
+              </Field>
+              <Field
+                label="Instagram tagged accounts"
+                htmlFor="user_tags"
+                hint="Comma-separated usernames. Video/Reels/Stories; photo tags need coordinates."
+              >
+                <Input id="user_tags" name="user_tags" placeholder="user1, user2" />
+              </Field>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label="Schedule (optional)"

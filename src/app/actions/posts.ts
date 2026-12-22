@@ -40,6 +40,8 @@ export async function createPostAction(formData: FormData) {
   const platforms = platformsFromForm(formData);
   const extraInstructions = String(formData.get("instructions") ?? "").trim();
   const scheduledAt = parseDate(formData.get("scheduledAt"));
+  const collaborators = String(formData.get("collaborators") ?? "").trim();
+  const userTags = String(formData.get("user_tags") ?? "").trim();
   if (!title) redirect("/composer?error=Give the post a working title.");
   if (platforms.length === 0) redirect("/composer?error=Choose at least one platform.");
 
@@ -70,8 +72,9 @@ export async function createPostAction(formData: FormData) {
 
   for (const variant of generated.variants) {
     run(
-      `INSERT INTO post_variants (id, post_id, platform, caption, hashtags, first_comment, media_path, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
+      `INSERT INTO post_variants
+       (id, post_id, platform, caption, hashtags, first_comment, collaborators, user_tags, media_path, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
       [
         uuid(),
         postId,
@@ -79,6 +82,8 @@ export async function createPostAction(formData: FormData) {
         variant.caption,
         variant.hashtags,
         variant.firstComment,
+        variant.platform === "instagram" ? collaborators : "",
+        variant.platform === "instagram" ? userTags : "",
         now,
       ]
     );
