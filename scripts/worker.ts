@@ -221,7 +221,7 @@ async function tick() {
         title: `Prep now: ${post.title}`,
         body: "This post is inside the 48-hour prep window and still needs copy or approval.",
         link: `/posts/${post.id}`,
-        dedupeKey: `prep:${post.id}:${today}:${user.id}`,
+        dedupeKey: `prep:${post.id}:${user.id}`,
       });
     }
     prepCount += 1;
