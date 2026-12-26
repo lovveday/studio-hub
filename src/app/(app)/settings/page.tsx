@@ -470,8 +470,11 @@ export default async function SettingsPage({
               <Field label="Display name" htmlFor="profile-name" hint="Use your own name, not the seeded demo name.">
                 <Input id="profile-name" name="name" defaultValue={user.name} required maxLength={80} />
               </Field>
+              <Field label="Account email" htmlFor="profile-email" hint="Password-reset emails go to this address.">
+                <Input id="profile-email" name="email" type="email" defaultValue={user.email} required />
+              </Field>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[10px] text-muted">Email and role stay unchanged.</p>
+                <p className="text-[10px] text-muted">Role stays unchanged.</p>
                 <Button type="submit" variant="outline" size="sm">
                   Save name
                 </Button>

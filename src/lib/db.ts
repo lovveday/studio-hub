@@ -452,6 +452,17 @@ function migrate(db: SqliteDb) {
   addColumnIfMissing(db, "post_variants", "user_tags", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "sessions", "ip_address", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "sessions", "user_agent", "TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
+  `);
 }
 
 function addColumnIfMissing(db: SqliteDb, table: string, column: string, definition: string) {

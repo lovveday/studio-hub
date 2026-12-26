@@ -71,6 +71,12 @@ export async function saveIntegrationAction(formData: FormData) {
     config.bucket = String(formData.get("bucket") ?? "").trim();
     config.publicBaseUrl = String(formData.get("publicBaseUrl") ?? "").trim();
   }
+  if (provider === "smtp") {
+    config.host = String(formData.get("host") ?? "").trim();
+    config.port = Math.max(1, Math.min(65535, Number(formData.get("port") ?? 587) || 587));
+    config.user = String(formData.get("user") ?? "").trim();
+    config.from = String(formData.get("from") ?? "").trim();
+  }
   if (meta.kind === "oauth") {
     config.clientId = String(formData.get("clientId") ?? "").trim();
   }
@@ -106,7 +112,12 @@ export async function saveIntegrationAction(formData: FormData) {
     detail: meta.label,
   });
   revalidatePath("/settings");
-  messageRedirect(`${meta.label} key saved. Press Test to verify it.`, true);
+  messageRedirect(
+    provider === "smtp"
+      ? "Email delivery settings saved. Request a password reset to test it."
+      : `${meta.label} key saved. Press Test to verify it.`,
+    true
+  );
 }
 
 export async function testIntegrationAction(formData: FormData) {

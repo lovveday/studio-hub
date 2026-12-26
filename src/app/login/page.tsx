@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; reset?: string }>;
 }) {
   const user = await getSessionUser();
   if (user) redirect("/dashboard");
@@ -84,6 +84,11 @@ export default async function LoginPage({
               {params.error}
             </Notice>
           ) : null}
+          {params.reset ? (
+            <Notice tone="success" className="mt-5">
+              Password reset. Sign in with your new password.
+            </Notice>
+          ) : null}
 
           <form action={loginAction} className="mt-6 space-y-4">
             <div className="space-y-1.5">
@@ -119,6 +124,11 @@ export default async function LoginPage({
               <ArrowRight className="h-4 w-4" />
             </Button>
           </form>
+          <div className="mt-3 text-center">
+            <Link href="/forgot-password" className="text-[11px] font-semibold text-muted hover:text-ink">
+              Forgot password?
+            </Link>
+          </div>
 
           {showDemo ? (
             <div className="mt-5 rounded-2xl border border-line bg-cream/40 p-4">

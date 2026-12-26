@@ -3,16 +3,27 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSession, requireUser } from "@/lib/auth";
-import { run } from "@/lib/db";
+import { get, run } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 
 export async function updateProfileAction(formData: FormData) {
   const user = await requireUser();
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (name.length < 2) {
     redirect("/settings?error=Enter the name you want shown in the app.");
   }
-  run("UPDATE users SET name = ? WHERE id = ?", [name, user.id]);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    redirect("/settings?error=Enter+a+valid+account+email.");
+  }
+  const duplicate = get<{ id: string }>(
+    "SELECT id FROM users WHERE lower(email) = ? AND id <> ?",
+    [email, user.id]
+  );
+  if (duplicate) {
+    redirect("/settings?error=That+email+is+already+used+by+another+user.");
+  }
+  run("UPDATE users SET name = ?, email = ? WHERE id = ?", [name, email, user.id]);
   revalidatePath("/", "layout");
   revalidatePath("/settings");
   revalidatePath("/dashboard");

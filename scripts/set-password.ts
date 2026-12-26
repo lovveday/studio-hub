@@ -22,4 +22,5 @@ if (!user) {
 }
 
 run("UPDATE users SET password_hash = ? WHERE id = ?", [hashPassword(password), user.id]);
-console.log(`Password updated for ${user.email}.`);
+run("DELETE FROM sessions WHERE user_id = ?", [user.id]);
+console.log(`Password updated for ${user.email}. Existing sessions were signed out.`);

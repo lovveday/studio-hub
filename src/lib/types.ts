@@ -263,7 +263,7 @@ export type ProviderUsage = {
   updated_at: string;
 };
 
-export type IntegrationKind = "publishing" | "transcription" | "ai" | "storage" | "oauth";
+export type IntegrationKind = "publishing" | "transcription" | "ai" | "storage" | "oauth" | "email";
 
 export type IntegrationAccount = {
   id: string;

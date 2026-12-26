@@ -78,6 +78,15 @@ export const PROVIDER_META: Record<string, ProviderMeta> = {
     secretLabel: "Secret access key",
     description: "Optional storage for large media and public URLs. Local storage works without it.",
   },
+  smtp: {
+    provider: "smtp",
+    kind: "email",
+    label: "Email delivery (SMTP)",
+    role: "default",
+    envKeys: ["SMTP_PASS"],
+    secretLabel: "SMTP password / app password",
+    description: "Used for password-reset emails. Gmail, Brevo or another SMTP account.",
+  },
   meta: {
     provider: "meta",
     kind: "oauth",

@@ -308,6 +308,37 @@ export function IntegrationSettings({
 
       <Card>
         <CardHeader
+          title="Email delivery (password reset)"
+          description="SMTP account used for password-reset emails. Gmail app passwords work."
+          action={<ShieldCheck className="h-4 w-4 text-muted" />}
+        />
+        <div className="space-y-3 p-5">
+          <KeyForm view={byProvider.smtp} canManage={canManage} showTest={false}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="SMTP host" htmlFor="smtp-host">
+                <Input id="smtp-host" name="host" placeholder="smtp.gmail.com" defaultValue={String(JSON.parse(byProvider.smtp?.config_json || "{}").host || "")} />
+              </Field>
+              <Field label="Port" htmlFor="smtp-port">
+                <Input id="smtp-port" name="port" type="number" defaultValue={String(JSON.parse(byProvider.smtp?.config_json || "{}").port || "587")} />
+              </Field>
+              <Field label="SMTP username" htmlFor="smtp-user">
+                <Input id="smtp-user" name="user" type="email" placeholder="you@gmail.com" defaultValue={String(JSON.parse(byProvider.smtp?.config_json || "{}").user || "")} />
+              </Field>
+              <Field label="From address" htmlFor="smtp-from">
+                <Input id="smtp-from" name="from" placeholder="Studio Hub <you@gmail.com>" defaultValue={String(JSON.parse(byProvider.smtp?.config_json || "{}").from || "")} />
+              </Field>
+            </div>
+          </KeyForm>
+          <RemoveKey view={byProvider.smtp} canManage={canManage} />
+          <p className="text-[10px] leading-relaxed text-muted">
+            Gmail requires 2-Step Verification and an App Password, not your normal Google password.
+            Use port 587 with STARTTLS.
+          </p>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
           title="Large media storage (optional)"
           description="R2 for large assets and public media URLs. Local storage remains the default."
           action={<ShieldCheck className="h-4 w-4 text-muted" />}
