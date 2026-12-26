@@ -34,8 +34,8 @@ if (-not (Test-WorkerRunning)) {
     -RedirectStandardError (Join-Path $logDir "worker.err.log")
 }
 
-# Tailscale runs as a Windows service. Funnel configuration normally persists,
-# but re-assert it after a reboot in case the node profile changed.
+# Tailscale runs as a Windows service. Serve is tailnet-only; do not use
+# Funnel here, because Funnel exposes the app to the public internet.
 $tailscale = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
 if (Test-Path $tailscale) {
   for ($i = 0; $i -lt 20; $i++) {
@@ -46,5 +46,5 @@ if (Test-Path $tailscale) {
       Start-Sleep -Seconds 2
     }
   }
-  & $tailscale funnel --bg 3000 2>&1 | Out-Null
+  & $tailscale serve --bg 3000 2>&1 | Out-Null
 }

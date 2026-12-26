@@ -45,7 +45,11 @@ import {
 } from "@/app/actions/brand";
 import { disconnectChannelAction } from "@/app/actions/channels";
 import { runRetentionAction, saveRetentionAction } from "@/app/actions/settings";
-import { updateProfileAction } from "@/app/actions/profile";
+import {
+  changePasswordAction,
+  signOutOtherSessionsAction,
+  updateProfileAction,
+} from "@/app/actions/profile";
 import { getAppUrl } from "@/lib/app-url";
 import { listIntegrationViews } from "@/lib/providers/credentials";
 import { socialApiProfile, socialApiUsage } from "@/lib/providers/socialapi";
@@ -83,6 +87,7 @@ export default async function SettingsPage({
     provider?: string;
     providerMessage?: string;
     profile?: string;
+    password?: string;
   }>;
 }) {
   const user = await requireUser();
@@ -135,6 +140,12 @@ export default async function SettingsPage({
 
       {params.saved ? <Notice tone="success">Settings saved.</Notice> : null}
       {params.profile ? <Notice tone="success">Your display name was updated.</Notice> : null}
+      {params.password === "changed" ? (
+        <Notice tone="success">Password changed. Every other Studio Hub session was signed out.</Notice>
+      ) : null}
+      {params.password === "sessions" ? (
+        <Notice tone="success">All other Studio Hub sessions were signed out.</Notice>
+      ) : null}
       {params.connected ? (
         <Notice tone="success">
           Connected {params.connected} account{params.connected === "1" ? "" : "s"}
@@ -465,6 +476,38 @@ export default async function SettingsPage({
                   Save name
                 </Button>
               </div>
+            </form>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Password and sessions"
+              description="Change your password or sign out every other device."
+              action={<ShieldCheck className="h-4 w-4 text-muted" />}
+            />
+            <form action={changePasswordAction} className="space-y-3 border-b border-line p-5">
+              <Field label="Current password" htmlFor="current-password">
+                <Input id="current-password" name="currentPassword" type="password" autoComplete="current-password" required />
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="New password" htmlFor="new-password" hint="At least 10 characters.">
+                  <Input id="new-password" name="newPassword" type="password" autoComplete="new-password" minLength={10} required />
+                </Field>
+                <Field label="Confirm new password" htmlFor="confirm-password">
+                  <Input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={10} required />
+                </Field>
+              </div>
+              <Button type="submit" variant="outline" size="sm">
+                Change password
+              </Button>
+            </form>
+            <form action={signOutOtherSessionsAction} className="flex flex-wrap items-center justify-between gap-3 p-5">
+              <p className="max-w-sm text-[10px] leading-relaxed text-muted">
+                This signs out every other browser and device. Your current browser gets a fresh session.
+              </p>
+              <Button type="submit" variant="outline" size="sm">
+                Sign out other sessions
+              </Button>
             </form>
           </Card>
 

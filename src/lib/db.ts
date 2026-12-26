@@ -450,6 +450,8 @@ function migrate(db: SqliteDb) {
   addColumnIfMissing(db, "provider_profiles", "encrypted_profile_key", "TEXT");
   addColumnIfMissing(db, "post_variants", "collaborators", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "post_variants", "user_tags", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "sessions", "ip_address", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "sessions", "user_agent", "TEXT NOT NULL DEFAULT ''");
 }
 
 function addColumnIfMissing(db: SqliteDb, table: string, column: string, definition: string) {

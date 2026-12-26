@@ -232,19 +232,25 @@ async function tick() {
      WHERE status IN ('draft','needs_review','approved') AND scheduled_at IS NOT NULL AND scheduled_at < ?`,
     [nowIso]
   );
+  const overdueByBrand = new Map<string, Post[]>();
   for (const post of overdue) {
+    const list = overdueByBrand.get(post.brand_id) ?? [];
+    list.push(post);
+    overdueByBrand.set(post.brand_id, list);
+  }
+  for (const [brandId, posts] of overdueByBrand) {
     for (const user of users) {
       notify({
         userId: user.id,
-        brandId: post.brand_id,
+        brandId,
         type: "overdue",
-        title: `Overdue: ${post.title}`,
-        body: "The scheduled time has passed and the post is not published.",
-        link: `/posts/${post.id}`,
-        dedupeKey: `overdue:${post.id}:${today}:${user.id}`,
+        title: `${posts.length} overdue post${posts.length === 1 ? "" : "s"}`,
+        body: "The scheduled time has passed and these posts are not published. Open the calendar to review them.",
+        link: "/calendar",
+        dedupeKey: `overdue-digest:${brandId}:${today}:${user.id}`,
       });
     }
-    overdueCount += 1;
+    overdueCount += posts.length;
   }
 
   const counts = {

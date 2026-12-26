@@ -284,8 +284,20 @@ async function uploadMedia(assets: AssetRow[]): Promise<string[]> {
   const ids: string[] = [];
   for (const asset of assets) {
     const file = assetBlob(asset);
+    let blob = file.blob;
+    let name = file.name;
+    if (asset.kind === "image" && asset.mime_type !== "image/jpeg") {
+      // SocialAPI/Instagram do not convert images. PNG, WebP and GIF images
+      // must be transcoded to JPEG before upload or validation fails.
+      const sharp = (await import("sharp")).default;
+      const buffer = Buffer.from(await blob.arrayBuffer());
+      blob = new Blob([new Uint8Array(await sharp(buffer).jpeg({ quality: 90 }).toBuffer())], {
+        type: "image/jpeg",
+      });
+      name = `${name.replace(/\.[^.]+$/, "")}.jpg`;
+    }
     const form = new FormData();
-    form.append("file", file.blob, file.name);
+    form.append("file", blob, name);
     const payload = await apiCall<{ id?: string; media_id?: string }>(
       "/media/upload",
       { method: "POST", body: form },
@@ -384,7 +396,11 @@ export async function publishViaSocialApi(input: {
     const publicUrls = assets.map((asset) =>
       signedAssetUrl(asset.file_path, asset.storage_provider === "r2" ? "r2" : "local")
     );
-    if (assets.length && publicUrls.every(Boolean)) {
+    if (
+      assets.length &&
+      publicUrls.every(Boolean) &&
+      assets.every((asset) => asset.kind === "video" || asset.mime_type === "image/jpeg")
+    ) {
       mediaItems = publicUrls.map((url) => ({
         source: String(url),
         source_type: "url" as const,
@@ -406,6 +422,13 @@ export async function publishViaSocialApi(input: {
     text: variantText(variant),
     ...(mediaItems.length ? { media: mediaItems } : {}),
   }));
+  const platformData: Record<string, Record<string, unknown>> = {};
+  if (supported.some((variant) => variant.platform === "instagram")) {
+    const hasVideo = input.assets.some((asset) => asset.kind === "video");
+    platformData.instagram = {
+      content_type: hasVideo ? "reel" : mediaItems.length > 1 ? "carousel" : "feed",
+    };
+  }
 
   try {
     const created = await apiCall<{ id?: string; status?: string; targets?: SocialTarget[] }>("/posts", {
@@ -414,6 +437,7 @@ export async function publishViaSocialApi(input: {
         text: variantText(supported[0]),
         publish_now: true,
         targets,
+        ...(Object.keys(platformData).length ? { platform_data: platformData } : {}),
       }),
     });
     const postId = created.id;

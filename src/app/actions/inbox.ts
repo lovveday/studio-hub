@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { getActiveBrand } from "@/lib/brand-context";
 import { get } from "@/lib/db";
 import { draftReply } from "@/lib/ai";
 import { getBrand, getBrandProfile, listFacts, logActivity } from "@/lib/data";
@@ -98,11 +99,12 @@ export async function escalateCommentAction(formData: FormData) {
 
 export async function markAllNotificationsReadAction(formData: FormData) {
   const user = await requireUser();
+  const brand = await getActiveBrand();
   const { run } = await import("@/lib/db");
-  run("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL", [
-    new Date().toISOString(),
-    user.id,
-  ]);
+  run(
+    "UPDATE notifications SET read_at = ? WHERE user_id = ? AND (brand_id = ? OR brand_id IS NULL) AND read_at IS NULL",
+    [new Date().toISOString(), user.id, brand.id]
+  );
   revalidatePath("/", "layout");
   redirect(String(formData.get("next") ?? "/dashboard"));
 }

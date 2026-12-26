@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { get, run } from "./db";
 import { randomToken } from "./password";
@@ -15,10 +15,16 @@ export async function createSession(userId: string) {
   const token = randomToken(32);
   const now = new Date();
   const expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const requestHeaders = await headers();
+  const ipAddress =
+    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    requestHeaders.get("x-real-ip") ||
+    "";
+  const userAgent = (requestHeaders.get("user-agent") || "").slice(0, 500);
   run("DELETE FROM sessions WHERE expires_at < ?", [now.toISOString()]);
   run(
-    "INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
-    [token, userId, expires.toISOString(), now.toISOString()]
+    "INSERT INTO sessions (id, user_id, expires_at, created_at, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?)",
+    [token, userId, expires.toISOString(), now.toISOString(), ipAddress, userAgent]
   );
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {

@@ -243,17 +243,17 @@ export function getReport(id: string): ReportRow | undefined {
   return get<ReportRow>("SELECT * FROM reports WHERE id = ?", [id]);
 }
 
-export function listNotifications(userId: string, limit = 12): NotificationRow[] {
+export function listNotifications(userId: string, brandId: string, limit = 12): NotificationRow[] {
   return all<NotificationRow>(
-    "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
-    [userId, limit]
+    "SELECT * FROM notifications WHERE user_id = ? AND (brand_id = ? OR brand_id IS NULL) ORDER BY created_at DESC LIMIT ?",
+    [userId, brandId, limit]
   );
 }
 
-export function unreadNotificationCount(userId: string): number {
+export function unreadNotificationCount(userId: string, brandId: string): number {
   const row = get<{ c: number }>(
-    "SELECT count(*) AS c FROM notifications WHERE user_id = ? AND read_at IS NULL",
-    [userId]
+    "SELECT count(*) AS c FROM notifications WHERE user_id = ? AND (brand_id = ? OR brand_id IS NULL) AND read_at IS NULL",
+    [userId, brandId]
   );
   return Number(row?.c ?? 0);
 }
@@ -481,7 +481,7 @@ export function getDashboardData(brandId: string, userId: string) {
     comments: commentCounts(brandId),
     upcoming: listUpcomingPosts(brandId, 5),
     attention: getAttentionItems(brandId),
-    notifications: listNotifications(userId, 6),
+    notifications: listNotifications(userId, brandId, 6),
     activity: listActivity(brandId, 5),
     facts: listFacts(brandId).slice(0, 4),
   };

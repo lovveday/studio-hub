@@ -21,8 +21,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const brand = await getActiveBrand();
   const brands = listBrands();
-  const notifications = listNotifications(user.id, 8);
-  const unread = unreadNotificationCount(user.id);
+  const notifications = listNotifications(user.id, brand.id, 8);
+  const unread = unreadNotificationCount(user.id, brand.id);
   const ai = aiStatus();
 
   return (
