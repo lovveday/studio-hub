@@ -26,9 +26,22 @@ export function assetUrl(relativePath: string, provider: "local" | "r2" = "local
   return `/api/files/${relative}`;
 }
 
+function isPubliclyFetchable(base: string): boolean {
+  try {
+    const host = new URL(base).hostname.toLowerCase();
+    if (host.endsWith(".local") || host.endsWith(".ts.net")) return false;
+    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A short-lived public URL that Upload-Post / SocialAPI can fetch.
  * The normal /api/files route requires a session; remote publishers cannot use it.
+ * Tailnet-only (.ts.net) URLs are not reachable by these providers, so they fall
+ * back to a direct file upload (or use R2, whose public URL is fetchable).
  */
 export function signedAssetUrl(
   relativePath: string,
@@ -41,7 +54,7 @@ export function signedAssetUrl(
     return base ? `${base}/${normalized}` : null;
   }
   const base = getAppUrl().replace(/\/$/, "");
-  if (!base || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base)) return null;
+  if (!base || !isPubliclyFetchable(base)) return null;
   const relative = normalized.replace(/^storage\//, "");
   const expires = Math.floor(Date.now() / 1000) + ttlSeconds;
   const signature = crypto

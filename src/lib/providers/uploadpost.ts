@@ -837,7 +837,7 @@ export async function publishViaUploadPost(input: {
         "Idempotency-Key": requestId,
       },
       body: form,
-      signal: AbortSignal.timeout(240_000),
+      signal: AbortSignal.timeout(600_000),
     });
     if (!response.ok) {
       const error = await parseError(response);
@@ -853,6 +853,13 @@ export async function publishViaUploadPost(input: {
       }
       if (error.status === 401 || error.status === 403) {
         const message = `Upload-Post rejected the request: ${error.message}`;
+        for (const variant of supported) {
+          results.set(variant.platform, { status: "assisted_required", error: message });
+        }
+        return { results, usage, fallbackAll: true, error: message, requestId };
+      }
+      if (error.status === 400 || error.status === 422) {
+        const message = `Upload-Post rejected the request before publishing: ${error.message}`;
         for (const variant of supported) {
           results.set(variant.platform, { status: "assisted_required", error: message });
         }
